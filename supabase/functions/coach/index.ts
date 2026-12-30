@@ -41,6 +41,8 @@ const goal = z.object({
     details: z.string().max(450).default(''),
     kind: z.enum(['stage', 'project']).default('stage'),
   })).min(2).max(12),
+})
+const goalOptions = z.object({
   deadline: z.iso.date().nullable().optional(),
   session_minutes: z.number().int().min(1).max(180).optional(),
   weekdays_only: z.boolean().default(false),
@@ -75,7 +77,7 @@ class ProviderError extends Error {
   }
 }
 
-async function complete(instruction: string, messages: z.infer<typeof message>[], maxTokens: number, timeout = 30_000) {
+async function complete(instruction: string, messages: z.infer<typeof message>[], maxTokens: number, timeout = 30_000, jsonMode = false) {
   const response = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -84,6 +86,7 @@ async function complete(instruction: string, messages: z.infer<typeof message>[]
       messages: [{ role: 'system', content: instruction }, ...messages],
       max_tokens: maxTokens,
       chat_template_kwargs: { enable_thinking: false },
+      ...(jsonMode && { response_format: { type: 'json_object' }, temperature: 0.2 }),
     }),
     signal: AbortSignal.timeout(timeout),
   })
@@ -101,10 +104,35 @@ function parseObject(text: string): unknown {
   }
 }
 
-const goalFormat = 'Return 2–12 practical milestones of 5–180 minutes each. Include instructions and examples in details. ' +
-  'Mark the final project with kind "project". Keep requested deadlines, daily practice minutes, and weekday restrictions. ' +
-  'Use this JSON shape: {"title":"Learn the skill","steps":[{"title":"First milestone","minutes":25,"details":"Instructions","kind":"stage"}],' +
-  '"deadline":"YYYY-MM-DD","session_minutes":25,"weekdays_only":false,"quiz_topic":"Programming"}. Omit fields that do not apply.'
+const goalFormat = 'Return one JSON object with the roadmap as the whole response. ' +
+  'Use top-level title and steps fields. Provide 2–12 practical steps, each with title, minutes (integer 5–180), ' +
+  'details (up to 450 characters of concrete instructions), and kind ("stage" or "project"). ' +
+  'Keep any requested milestone count where possible and mark a final project as "project". ' +
+  'Only when applicable include deadline (YYYY-MM-DD), session_minutes (integer 1–180), weekdays_only (boolean), ' +
+  'and quiz_topic (exactly "Java", "Python", "Programming", or "Aptitude"). Do not add Markdown or explanatory prose outside the JSON.'
+
+function parseGoal(answer: string) {
+  const value = parseObject(answer)
+  const milestones = goal.safeParse(value)
+  if (!milestones.success) return null
+  const fields = value as Record<string, unknown>
+  const options = Object.fromEntries(Object.entries(goalOptions.shape).flatMap(([name, schema]) => {
+    const field = schema.safeParse(fields[name])
+    return field.success && field.data !== undefined ? [[name, field.data]] : []
+  }))
+  return { ...milestones.data, ...options }
+}
+
+function requestedGoalOptions(question: string) {
+  const minutes = question.match(/\b([1-9]\d{0,2})\s*(?:minutes?|mins?)\s*(?:(?:each|per|a|every)\s*(?:week\s*day|day)|daily|\/day)\b/i)
+  const dailyMinutes = minutes ? Number(minutes[1]) : undefined
+  const weekdaysOnly = /\b(?:weekdays? only|each weekday|every weekday|on weekdays|monday through friday)\b/i.test(question)
+    || Boolean(minutes && /weekday/i.test(minutes[0]))
+  return {
+    ...(dailyMinutes && dailyMinutes <= 180 && { session_minutes: dailyMinutes }),
+    ...(weekdaysOnly && { weekdays_only: true }),
+  }
+}
 
 async function journalReply(input: z.infer<typeof journal>) {
   const { messages } = input
@@ -112,26 +140,27 @@ async function journalReply(input: z.infer<typeof journal>) {
   const revision = input.has_roadmap && /\b(revise|easier|simpler|shorter|adjust|update|change|instead|less time|more time)\b/i.test(latest)
   const wantsGoal = revision || /\b(roadmap|learn(?:ing)?|milestones?|curriculum|syllabus|study plan|practice plan|course outline|goal)\b/i.test(latest)
   const instruction = 'You are Life Twin, a student learning coach. Answer in the user’s language and never invent personal facts. ' +
-    'If asked for SQL examples, use the built-in students(id,name) and scores(student_id,subject,points) tables. ' +
-    (wantsGoal ? 'After the Markdown answer append a proposal enclosed in <goal> and </goal>. ' + goalFormat : 'Answer directly and omit the goal block.') +
-    (revision ? ' Return the complete revised roadmap and change only what the user requests.' : '')
-  const answer = await complete(instruction, messages, wantsGoal ? 2400 : 700)
-  const marker = answer.indexOf('<goal>')
-  const content = marker < 0 ? answer : answer.slice(0, marker).trim()
-  let proposal = goal.safeParse(marker < 0 ? null : parseObject(answer.slice(marker)))
-  if (wantsGoal && !proposal.success) {
-    try {
-      const extracted = await complete('Output only the proposal JSON. ' + goalFormat,
-        [{ role: 'user', content: JSON.stringify({ latest, content }) }], 1800, 12_000)
-      proposal = goal.safeParse(parseObject(extracted))
-    } catch {
-      // Keep the valid chat response if structured extraction fails.
-    }
+    'If asked for SQL examples, use the built-in students(id,name) and scores(student_id,subject,points) tables. '
+  if (!wantsGoal) {
+    const content = await complete(instruction + 'Answer directly in Markdown.', messages, 700)
+    return { role: 'assistant', content, goal: null, revision: false, roadmap_unavailable: false }
   }
+  const roadmapPrompt = instruction + goalFormat +
+    (revision ? ' Return the complete revised roadmap and change only what the user requests.' : '')
+  let proposal
+  try {
+    proposal = parseGoal(await complete(roadmapPrompt, messages, 2600, 27_000, true))
+  } catch (failure) {
+    // A model override may reject JSON mode. Preserve the prompt-only path for it.
+    if (!(failure instanceof ProviderError) || ![400, 422].includes(failure.status)) throw failure
+  }
+  if (!proposal) {
+    proposal = parseGoal(await complete(roadmapPrompt, messages, 2600, 15_000))
+  }
+  if (!proposal) return error('NVIDIA returned an incomplete roadmap. Try asking for a specific topic and number of milestones.', 502)
   return {
-    role: 'assistant', content,
-    goal: wantsGoal && proposal.success ? proposal.data : null,
-    revision, roadmap_unavailable: wantsGoal && !proposal.success,
+    role: 'assistant', content: proposal.title, goal: { ...proposal, ...requestedGoalOptions(latest) },
+    revision, roadmap_unavailable: false,
   }
 }
 
@@ -191,7 +220,10 @@ Deno.serve(async (request) => {
     limits.set(user.id, [...recent, now])
 
     if ('subject' in parsed.data) return json(await practiceReply(parsed.data))
-    if ('categories' in parsed.data) return json(await journalReply(parsed.data))
+    if ('categories' in parsed.data) {
+      const reply = await journalReply(parsed.data)
+      return reply instanceof Response ? reply : json(reply)
+    }
     const content = await complete(
       'You are a student growth coach. Answer the question and avoid making unsupported claims about the user.',
       parsed.data.messages, 1200,
