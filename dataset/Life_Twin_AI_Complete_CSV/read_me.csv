@@ -1,0 +1,14 @@
+Section,Description
+Provenance,"All records are synthetic, not observations of real Chennai students. No 99% realism or real-world accuracy claim."
+Cohort,6000 fictional students; 180 days; original cohort IDs preserved.
+Daily logs,Two companion Excel files in this ZIP; join by student_id and date.
+Training,Use splits by student. Never use future labels or injected event flags as predictors.
+Scenarios,"What-if outcomes are arithmetic simulations, not causal estimates."
+Recovery,Plans are hypothetical; follow-up results are not observed.
+Quiz,Item responses are simulated from latent proficiency; not validated assessments.
+Explainability,SHAP must be computed from trained models; no fabricated SHAP values.
+Excluded,Voice assistant and long-term AI memory.
+Limitations,"College calendar, course mix, commute and lifestyle distributions are assumed; no local calibration."
+LLM,NVIDIA API requires no training dataset.
+Dates,"ISO dates, Asia/Kolkata; durations in minutes unless named otherwise."
+Source,"Project report pages 2–3, 6 and 9; additional features requested in conversation."

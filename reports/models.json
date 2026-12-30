@@ -1,0 +1,128 @@
+{
+  "achievement": {
+    "metrics": {
+      "validation": {
+        "accuracy": 0.9189172486249305,
+        "precision": 0.9138646444412648,
+        "recall": 0.8999577286177258,
+        "f1": 0.9068578730654551,
+        "auc": 0.9785853382148001,
+        "brier": 0.057144978320201885,
+        "confusion": [
+          [
+            8482,
+            602
+          ],
+          [
+            710,
+            6387
+          ]
+        ]
+      },
+      "test": {
+        "accuracy": 0.9224590670373803,
+        "precision": 0.9201579912540556,
+        "recall": 0.9044647809206877,
+        "f1": 0.91224389902804,
+        "auc": 0.9811461175292686,
+        "brier": 0.054268881953392745,
+        "confusion": [
+          [
+            8407,
+            566
+          ],
+          [
+            689,
+            6523
+          ]
+        ]
+      }
+    },
+    "inputs": [
+      "remaining_days",
+      "work",
+      "velocity",
+      "rate_estimate",
+      "observed_days",
+      "mean_sleep",
+      "task_completion_rate"
+    ],
+    "seconds": 43.8119999999999
+  },
+  "duration": {
+    "metrics": {
+      "validation": {
+        "r2": 0.9044454242613933,
+        "mae": 5.042996544254701,
+        "rmse": 7.606770369187174
+      },
+      "test": {
+        "r2": 0.9045177998260014,
+        "mae": 4.9697871079844615,
+        "rmse": 7.453467815086457
+      }
+    },
+    "inputs": [
+      "remaining_days",
+      "work",
+      "velocity",
+      "rate_estimate",
+      "observed_days",
+      "mean_sleep",
+      "task_completion_rate"
+    ],
+    "seconds": 28.686999999999898
+  },
+  "linear": {
+    "metrics": {
+      "validation": {
+        "r2": 0.7837743917576003,
+        "mae": 6.787927744575361,
+        "rmse": 11.442689819540213
+      },
+      "test": {
+        "r2": 0.7945090552989789,
+        "mae": 6.646945050121983,
+        "rmse": 10.934363714912275
+      }
+    },
+    "inputs": [
+      "remaining_days",
+      "work",
+      "velocity",
+      "rate_estimate",
+      "observed_days",
+      "mean_sleep",
+      "task_completion_rate"
+    ],
+    "seconds": 28.70300000000134
+  },
+  "activity_clusters": {
+    "metrics": {
+      "validation": 0.41995336494819296,
+      "test": 0.405801107813002
+    },
+    "inputs": [
+      "study_minutes",
+      "coding_minutes",
+      "exercise_minutes",
+      "sleep_hours"
+    ],
+    "seconds": 0.8430000000007567
+  },
+  "activity_anomalies": {
+    "metrics": {
+      "validation": {
+        "auc": 1.0
+      },
+      "test": {
+        "auc": 1.0
+      }
+    },
+    "inputs": [
+      "study_minutes",
+      "sleep_hours"
+    ],
+    "seconds": 6.093999999999141
+  }
+}

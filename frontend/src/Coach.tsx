@@ -1,0 +1,8 @@
+import { apiFetch } from './api'
+import {useState} from 'react'
+type Message={role:'assistant'|'user',content:string}
+export default function Coach({token}:{token:string}){
+ const [messages,setMessages]=useState<Message[]>([]),[draft,setDraft]=useState(''),[busy,wait]=useState(false),[error,say]=useState('')
+ async function send(next:Message[]){wait(true);say('');try{const r=await apiFetch('/api/coach',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({messages:next.slice(-12)})});const data=await r.json();if(!r.ok)throw Error(data.detail);setMessages([...next,data]);setDraft('')}catch(e){say(String(e))}finally{wait(false)}}
+ return <article><h2>AI coach</h2><p>Sending a question shares recent goal, activity, skill, habit and task records with NVIDIA. This conversation lasts for this session.</p>{messages.map((m,i)=><p key={i} style={{whiteSpace:'pre-wrap'}}><b>{m.role==='user'?'You':'Coach'} </b>{m.content}</p>)}<form onSubmit={e=>{e.preventDefault();send([...messages,{role:'user',content:draft.trim()}])}}><label>Question<textarea required maxLength={5000} value={draft} onChange={e=>setDraft(e.target.value)}/></label><button disabled={busy||!draft.trim()}>Send question</button></form>{messages.length>0&&<><button disabled={busy} onClick={()=>send(messages.slice(0,-1))}>Regenerate</button><button onClick={()=>navigator.clipboard.writeText(messages[messages.length-1].content).then(()=>say('Copied'),()=>say('Clipboard unavailable'))}>Copy reply</button><button disabled={busy} onClick={()=>{setMessages([]);say('');setDraft('')}}>New conversation</button></>}<p role="status">{busy?'Waiting for coach…':error}</p></article>
+}

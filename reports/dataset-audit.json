@@ -1,0 +1,230 @@
+{
+  "anomaly_examples.csv": {
+    "columns": [
+      "student_id",
+      "date",
+      "event",
+      "baseline_study_minutes",
+      "scenario_study_minutes",
+      "baseline_sleep_hours",
+      "scenario_sleep_hours",
+      "injected_label",
+      "source"
+    ],
+    "missing": {},
+    "rows": 9000,
+    "duplicate_rows": 0,
+    "unknown_student": 0
+  },
+  "career_skill_targets.csv": {
+    "columns": [
+      "role",
+      "skill",
+      "target_score_0_100",
+      "source"
+    ],
+    "missing": {},
+    "rows": 18,
+    "duplicate_rows": 0
+  },
+  "daily_activities.csv": {
+    "columns": [
+      "student_id",
+      "date",
+      "exam_period",
+      "college_minutes",
+      "commute_minutes",
+      "study_minutes",
+      "coding_minutes",
+      "exercise_minutes",
+      "reading_minutes",
+      "career_minutes",
+      "personal_minutes",
+      "sleep_hours",
+      "water_liters",
+      "screen_hours",
+      "mood",
+      "energy",
+      "tasks_planned",
+      "tasks_completed",
+      "study_habit_met",
+      "exercise_habit_met",
+      "reading_habit_met",
+      "source"
+    ],
+    "missing": {},
+    "rows": 1080000,
+    "duplicate_rows": 0,
+    "unknown_student": 0,
+    "over_24h_excluding_screen": 1431,
+    "nonconsecutive_days": 0
+  },
+  "goals.csv": {
+    "columns": [
+      "goal_id",
+      "student_id",
+      "category",
+      "target_minutes",
+      "deadline_days",
+      "completion_days",
+      "achieved_by_deadline",
+      "source"
+    ],
+    "missing": {
+      "completion_days": 54
+    },
+    "rows": 36000,
+    "duplicate_rows": 0,
+    "unknown_student": 0,
+    "incorrect_goal_owner": 0
+  },
+  "ml_features.csv": {
+    "columns": [
+      "goal_id",
+      "student_id",
+      "category",
+      "observed_days",
+      "remaining_days",
+      "target_minutes",
+      "progress_minutes",
+      "mean_sleep",
+      "task_completion_rate",
+      "label_achieved",
+      "label_remaining_completion_days",
+      "source"
+    ],
+    "missing": {
+      "label_remaining_completion_days": 162
+    },
+    "rows": 107900,
+    "duplicate_rows": 0,
+    "unknown_student": 0,
+    "incorrect_goal_owner": 0,
+    "achievement_1": 48113,
+    "achievement_0": 59787
+  },
+  "quiz_attempts.csv": {
+    "columns": [
+      "student_id",
+      "skill",
+      "date",
+      "difficulty",
+      "questions",
+      "correct",
+      "duration_minutes",
+      "source"
+    ],
+    "missing": {},
+    "rows": 648000,
+    "duplicate_rows": 0,
+    "unknown_student": 0
+  },
+  "read_me.csv": {
+    "columns": [
+      "Section",
+      "Description"
+    ],
+    "missing": {},
+    "rows": 13,
+    "duplicate_rows": 0
+  },
+  "recovery_plans.csv": {
+    "columns": [
+      "student_id",
+      "goal_id",
+      "as_of_day",
+      "remaining_minutes",
+      "days_left",
+      "required_daily_minutes",
+      "baseline_daily_minutes",
+      "extra_required_minutes",
+      "plan_status",
+      "source"
+    ],
+    "missing": {},
+    "rows": 19857,
+    "duplicate_rows": 0,
+    "unknown_student": 0,
+    "incorrect_goal_owner": 0
+  },
+  "schedule_examples.csv": {
+    "columns": [
+      "student_id",
+      "date",
+      "college_start",
+      "college_end",
+      "commute_minutes",
+      "exam_period",
+      "study_minutes",
+      "source"
+    ],
+    "missing": {
+      "college_start": 12000,
+      "college_end": 12000
+    },
+    "rows": 36000,
+    "duplicate_rows": 0,
+    "unknown_student": 0
+  },
+  "skill_history.csv": {
+    "columns": [
+      "student_id",
+      "skill",
+      "date",
+      "practice_hours_proxy",
+      "self_assessed_score",
+      "source"
+    ],
+    "missing": {},
+    "rows": 216000,
+    "duplicate_rows": 0,
+    "unknown_student": 0
+  },
+  "splits.csv": {
+    "columns": [
+      "student_id",
+      "split"
+    ],
+    "missing": {},
+    "rows": 6000,
+    "duplicate_rows": 0,
+    "unknown_student": 0
+  },
+  "students.csv": {
+    "columns": [
+      "student_id",
+      "city",
+      "country",
+      "course",
+      "year",
+      "age",
+      "residence",
+      "commute_minutes_one_way",
+      "source"
+    ],
+    "missing": {},
+    "rows": 6000,
+    "duplicate_rows": 0,
+    "unknown_student": 0
+  },
+  "what_if.csv": {
+    "columns": [
+      "student_id",
+      "goal_id",
+      "as_of_day",
+      "scenario",
+      "remaining_minutes",
+      "days_left",
+      "baseline_daily_minutes",
+      "extra_daily_minutes",
+      "projected_days",
+      "projected_on_time",
+      "source"
+    ],
+    "missing": {},
+    "rows": 144000,
+    "duplicate_rows": 0,
+    "unknown_student": 0,
+    "incorrect_goal_owner": 0
+  }
+}

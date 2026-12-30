@@ -1,0 +1,103 @@
+[
+  {
+    "min_samples_leaf": 15,
+    "max_features": "sqrt",
+    "features": [
+      "remaining_days",
+      "work",
+      "velocity",
+      "rate_estimate",
+      "observed_days",
+      "mean_sleep",
+      "task_completion_rate"
+    ],
+    "validation_brier": 0.057144978320201885
+  },
+  {
+    "min_samples_leaf": 5,
+    "max_features": 1.0,
+    "features": [
+      "remaining_days",
+      "work",
+      "velocity",
+      "rate_estimate",
+      "observed_days",
+      "mean_sleep",
+      "task_completion_rate"
+    ],
+    "validation_brier": 0.0593421916963798
+  },
+  {
+    "min_samples_leaf": 15,
+    "max_features": 1.0,
+    "features": [
+      "remaining_days",
+      "work",
+      "velocity",
+      "rate_estimate",
+      "observed_days",
+      "mean_sleep",
+      "task_completion_rate"
+    ],
+    "validation_brier": 0.0587304253043822
+  },
+  {
+    "min_samples_leaf": 35,
+    "max_features": 1.0,
+    "features": [
+      "remaining_days",
+      "work",
+      "velocity",
+      "rate_estimate",
+      "observed_days",
+      "mean_sleep",
+      "task_completion_rate"
+    ],
+    "validation_brier": 0.05910623162639842
+  },
+  {
+    "min_samples_leaf": 15,
+    "max_features": "sqrt",
+    "features": [
+      "remaining_days",
+      "work",
+      "velocity",
+      "rate_estimate",
+      "observed_days",
+      "mean_sleep",
+      "task_completion_rate",
+      "deadline_margin_days"
+    ],
+    "validation_brier": 0.058319627103430194
+  },
+  {
+    "min_samples_leaf": 40,
+    "max_features": "sqrt",
+    "features": [
+      "remaining_days",
+      "work",
+      "velocity",
+      "rate_estimate",
+      "observed_days",
+      "mean_sleep",
+      "task_completion_rate",
+      "deadline_margin_days"
+    ],
+    "validation_brier": 0.05932541270122877
+  },
+  {
+    "min_samples_leaf": 80,
+    "max_features": "sqrt",
+    "features": [
+      "remaining_days",
+      "work",
+      "velocity",
+      "rate_estimate",
+      "observed_days",
+      "mean_sleep",
+      "task_completion_rate",
+      "deadline_margin_days"
+    ],
+    "validation_brier": 0.06021830770900117
+  }
+]

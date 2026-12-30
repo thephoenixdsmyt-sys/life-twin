@@ -1,0 +1,1 @@
+Synthetic Chennai student data. Join using student_id; use splits.csv for student-level splits. See read_me.csv for limitations. All scenarios and quiz results are simulated. No models trained. CSV files are separate to preserve relational structure.
