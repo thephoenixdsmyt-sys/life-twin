@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import {createClient, type Session} from '@supabase/supabase-js'
+import type {Session} from '@supabase/supabase-js'
 import {useState,useEffect,type FormEvent} from 'react'
 
 import {Backup} from './Backup'
@@ -7,10 +7,7 @@ import Coach from './Coach'
 import {Profile,CheckIns} from './Routines'
 import GoalProgress from './GoalProgress'
 import PersonalSummary from './PersonalSummary'
-const url=import.meta.env.VITE_SUPABASE_URL
-const key=import.meta.env.VITE_SUPABASE_ANON_KEY
-const syncOnly=import.meta.env.VITE_LIFE_TWIN_SYNC_ONLY==='1'
-const db=url&&key?createClient(url,key,syncOnly?{auth:{storageKey:'life-twin-auth',detectSessionInUrl:false}}:undefined):null
+import {db, syncOnly} from './supabase'
 type Field={name:string,label:string,type?:string,options?:string[],min?:number}
 const fields:Record<string,Field[]>={
  goals:[{name:'title',label:'Goal'},{name:'category',label:'Category',options:['Academic','Career','Fitness','Lifestyle','Skill development','Personal']},{name:'deadline',label:'Deadline',type:'date'},{name:'target',label:'Target',type:'number',min:0.01},{name:'unit',label:'Unit'},{name:'status',label:'Status',options:['active','paused','completed']}],
@@ -38,7 +35,7 @@ export default function Account(){
  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const data=new FormData(e.currentTarget);const email=String(data.get('email')||''),password=String(data.get('password')||'');try{const result=mode==='Sign in'?await db!.auth.signInWithPassword({email,password}):mode==='Register'?await db!.auth.signUp({email,password}):mode==='Set password'?await db!.auth.updateUser({password}):await db!.auth.resetPasswordForEmail(email,{redirectTo:new URL(import.meta.env.BASE_URL+'?account=1',location.origin).href});if(result.error)throw result.error;say(mode==='Register'?'Registration submitted. Check your email for verification.':mode==='Recover password'?'Check your email for recovery instructions.':'Saved');if(mode==='Set password')setMode('Sign in')}catch(e){say((e as Error).message)}}
  if(!db)return <article><h2>Connect your account workspace</h2><p>Account access requires the Supabase project URL and publishable key in the frontend configuration. Your local journal is available under My day.</p></article>
  if(syncOnly)return <article><h2>Cloud sync</h2>
- {session?<><p>{session.user.email}</p><Backup key={session.user.id} db={db} user={session.user.id}/><button onClick={()=>db.auth.signOut({scope:'local'})}>Sign out on this device</button></>:<>
+ {session?<><p>{session.user.email}</p><Backup key={session.user.id} db={db} user={session.user.id}/><button onClick={()=>db?.auth.signOut({scope:'local'})}>Sign out on this device</button></>:<>
  <p>Use an existing account on the connected project. Sign-in alone does not transfer data.</p>
  <form onSubmit={submit}><label>Email<input type="email" required autoComplete="username" name="email"/></label><label>Password<input type="password" autoComplete="current-password" required name="password"/></label><button>Sign in</button></form></>}<p role="status">{notice}</p></article>
  return <>{session&&mode!=='Set password'?<><header>{session.user.email}<button onClick={async()=>{const {error}=await db!.auth.signOut();say(error?.message||'Signed out')}}>Sign out</button></header><Backup db={db} user={session.user.id}/><label>Tracker<select value={table} onChange={e=>choose(e.target.value)}>{["overview","profile",...Object.keys(fields),"check-ins","coach"].map(t=><option key={t}>{t}</option>)}</select></label>{table==="profile"?<Profile key={session.user.id} db={db} user={session.user.id}/>:table==="check-ins"?<CheckIns key={session.user.id} db={db} user={session.user.id}/>:table==="overview"?<><PersonalSummary key={session.user.id} db={db}/><GoalProgress key={"goals"+session.user.id} db={db} user={session.user.id}/></>:table==="coach"?<Coach key={session.user.id} token={session.access_token}/>:<Tracker key={session.user.id+table} user={session.user.id} table={table}/>}</>:<article><h2>{mode}</h2><form onSubmit={submit}>{mode!=='Set password'&&<label>Email<input required type="email" name="email"/></label>}{mode!=='Recover password'&&<label>Password<input required type="password" name="password" minLength={6}/></label>}<button>{mode}</button></form>{['Sign in','Register','Recover password'].filter(m=>m!==mode).map(m=><button key={m} onClick={()=>{setMode(m);say('')}}>{m}</button>)}</article>}<p role="status">{notice}</p></>

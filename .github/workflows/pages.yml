@@ -35,6 +35,7 @@ jobs:
           VITE_SUPABASE_URL: https://gzwlmbenbjvmwhkdqmva.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_kB5yeVuttkJdzCQzgTKyeQ_yVkR7nhH
           VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_COACH_URL: https://gzwlmbenbjvmwhkdqmva.supabase.co/functions/v1/coach
         run: |
           npm ci
           npm run build
