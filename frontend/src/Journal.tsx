@@ -1,3 +1,5 @@
+import {db} from './supabase'
+import GoalProgress from './GoalProgress'
 import {useEffect,useState,type FormEvent} from 'react'
 import {CalendarDays,ChartNoAxesColumn,Check,Moon,Sun,UserRound} from 'lucide-react'
 import {WeeklyPulse,CoachInvite,JournalCoach} from './JournalAssistant'
@@ -53,7 +55,7 @@ function Review({records,day}:{records:Entry[],day:string}){
  for(const r of items){const k=r.category+' / '+r.unit;groups.set(k,[...(groups.get(k)||[]),r])}
  return <><div className="bar review-bar"><h2>Activity review</h2><select aria-label="Review period" value={period} onChange={e=>setPeriod(+e.target.value)}>{[1,7,30].map(n=><option value={n} key={n}>{n} {n===1?'day':'days'}</option>)}</select></div><p>{start} through {day}</p>
  <div className="cards">{[['Recorded days',new Set(done.map(r=>r.day)).size+' / '+period],['Plans with a result',plans.length?checked.length+' / '+plans.length:'No plans'],['Activities logged',done.length]].map(([k,v])=><article key={k}><small>{k}</small><strong>{v}</strong></article>)}</div>
- <article className="trend"><div className="bar"><h2>Time by day</h2><div className="actions">{['Study','Coding','Sleep'].map(m=><button aria-pressed={m===metric} key={m} onClick={()=>selectMetric(m)}>{m}</button>)}</div></div>
+ <article className="trend"><div className="bar"><h2>Time by day</h2><div className="actions">{['Study','Coding','Sleep','Exercise'].map(m=><button aria-pressed={m===metric} key={m} onClick={()=>selectMetric(m)}>{m}</button>)}</div></div>
  <div className="legend"><span>Planned</span><span>Recorded</span>{metric==='Sleep'?'Hours':'Minutes'}</div>
  {peak===1&&!trend.some(t=>t.actual||t.planned)?<p>No {metric.toLowerCase()} time for these dates.</p>:<div className="trend-bars">{trend.map((t,i)=><div key={t.date} tabIndex={0} aria-label={t.date+' planned '+t.planned+', recorded '+t.actual}>
  <div className="pair"><i style={{height:100*t.planned/peak+'%'}}/><i style={{height:100*t.actual/peak+'%'}}/></div>
@@ -69,6 +71,50 @@ function Review({records,day}:{records:Entry[],day:string}){
  {done.length>0&&<><dl>{[['Study','min',1],['Coding','min',1],['Sleep','h',60]].map(([category,unit,divisor])=><div className="row" key={category}><dt>{category} time</dt><dd>{done.some(entry=>entry.category===category)?format(totalFor(String(category))/Number(divisor))+' '+unit:'No entries'}</dd></div>)}</dl><h3>Recorded history</h3>{[...done].sort((a,b)=>b.day.localeCompare(a.day)).map(r=><div className="row" key={r.id}><time>{r.day}</time><b>{r.title}</b><span>{r.actual} {r.unit}</span></div>)}</>}</article>
  {plans.some(r=>r.actual===null)&&<article><h2>Awaiting a result</h2>{plans.filter(r=>r.actual===null).map(r=><p key={r.id}>{r.day} · {r.title} · {r.planned} {r.unit}</p>)}</article>}</>
 }
+function useAccountHistory(day:string, tab:string) {
+ const [user,setUser]=useState('')
+ const [entries,setEntries]=useState<Entry[]>([])
+ const [error,setError]=useState('')
+ useEffect(()=>{
+   if(!db)return
+   const {data}=db.auth.onAuthStateChange((_,session)=>{
+     setUser(session?.user.id ?? '')
+   })
+   return ()=>data.subscription.unsubscribe()
+ },[])
+ useEffect(()=>{
+   setEntries([])
+   setError('')
+   if(!db || !user || !['My day','My progress'].includes(tab))return
+   let live=true
+   db.from('activities').select('id,activity_date,kind,quantity,unit')
+     .eq('user_id',user).gte('activity_date',offset(day,-29)).lte('activity_date',day)
+     .order('activity_date',{ascending:false}).then(({data,error})=>{
+       if(!live)return
+       if(error){setError(error.message);return}
+       const rows:Entry[]=[]
+       for(const item of data){
+         const name=item.kind.replace(/ \(sample\)$/i,'').trim().toLowerCase()
+         const category=Object.keys(types).find(key=>key.toLowerCase()===name)
+         if(!category)continue
+         const unit=types[category]
+         const source=item.unit.trim().toLowerCase()
+         let actual=Number(item.quantity)
+         if(unit==='hours'||unit==='minutes'){
+           if(['h','hour','hours'].includes(source))actual*=60
+           else if(!['minute','minutes','min'].includes(source))continue
+           if(unit==='hours')actual/=60
+         }else if(unit!==source)continue
+         rows.push({id:'account/'+item.id,day:item.activity_date,category,unit,actual,
+           title:item.kind,planned:null,note:''})
+       }
+       setEntries(rows)
+     })
+   return ()=>{live=false}
+ },[day,tab,user])
+ return {user,entries,error}
+}
+
 export default function Journal(){
  const [compact,setCompact]=useState(localStorage.getItem('compact-sidebar')==='on')
  const [tab,go]=useState(route),[day,date]=useState(dateKey(new Date())),[records,list]=useState<Entry[]>([]),[notice,say]=useState(''),[mode,setMode]=useState<'plan'|'log'>(()=>sessionStorage.getItem('last-activity-mode-'+dateKey(new Date()))==='log'?'log':'plan'),[editing,edit]=useState<Entry|null>(null),[category,choose]=useState('Study'),[formKey,reset]=useState(0),[busy,wait]=useState(false),[dark,theme]=useState(localStorage.theme==='dark')
@@ -230,6 +276,16 @@ export default function Journal(){
    await refresh();clear();date(today);say('Session moved to today.')
   }catch{say('Unable to move this session.')}
  }
+ const account=useAccountHistory(day,tab)
+ const [includeSamples,setIncludeSamples]=useState(true)
+ const hasSamples=account.entries.some(entry=>entry.title.endsWith(' (sample)'))
+ const cloudEntries=account.entries.filter(entry=>includeSamples||!entry.title.endsWith(' (sample)'))
+ const displayRecords=[...records,...cloudEntries]
+ const accountToday=cloudEntries.filter(entry=>entry.day===day)
+ const sampleControl=hasSamples&&<label className="row">
+   <input type="checkbox" checked={includeSamples} onChange={event=>setIncludeSamples(event.target.checked)}/>
+   Include sample activities in charts and totals
+ </label>
  const overdue=records.filter(r=>r.actual===null&&r.day<day&&r.day<today).sort((a,b)=>a.day.localeCompare(b.day))
  const daily=records.filter(r=>r.day===day).sort((a,b)=>(a.time||"24:00").localeCompare(b.time||"24:00")||(a.created||0)-(b.created||0))
  const nextGoal=goals.find(g=>remainingSteps(records,g).some(n=>n>0))
@@ -276,14 +332,14 @@ export default function Journal(){
  <button className="theme" aria-label={(dark?'Light':'Dark')+' mode'} title={(dark?'Light':'Dark')+' mode'} onClick={()=>theme(!dark)}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button>
  </div></header>
  {tab!=='My day'&&<div className="page-title"><h1>{tab}</h1><p>{descriptions[tab]}</p></div>}
- <div hidden={tab!=='AI coach'}><JournalCoach initial={prompt} records={records} day={day} goals={goals} revisionRequest={coachTarget} saveGoal={saveGoal}/></div>
- {tab==='AI coach'?null:tab==='Account'?<div className='account-panels'><Backup/><Account/></div>:tab==='Learning goals'?<><Targets manage {...{day,records,goals}}/><LearningGoals goals={goals} records={records} queue={queueGoal} recover={recover} practice={practice} revise={revise} openCoach={()=>openCoach('Help me create a learning roadmap')}/></>:tab==='Recovery planner'?<><GoalRecovery key={day+recoveryGoal} day={day} goals={goals} initial={recoveryGoal} records={records} save={async (schedule,replacedIds)=>{await persist(schedule,false,replacedIds);await refresh()}}/><details><summary>Plan work for another project</summary><Planning key={'recovery'+day} mode='recovery' records={records} day={day} savePlan={savePlan}/></details></>:tab==='Future simulator'?<><CapacityComparison key={day+JSON.stringify(records)} day={day} records={records}/><button aria-expanded={showForecast} onClick={()=>setShowForecast(!showForecast)}>Experimental forecast</button>{showForecast&&<><p>This optional model uses synthetic student histories. Its probabilities describe the model scenario and cannot establish your personal chances.</p><Planning key={'simulation'+day} mode='simulation' records={records} day={day} savePlan={savePlan}/></>}</>:tab==='Skill gaps'?<PersonalSkills practice={practice} goals={goals} records={records}/>:tab==='Review mistakes'&&missed?<Mistakes attempt={missed} close={()=>practice(missed.topic)}/>:tab==='Practice quizzes'?<Quizzes initialTopic={sessionStorage.quizTopic||quizTopic} goal={goals.find(g=>g.id===quizGoalId)}/>:tab==='My progress'?<Review records={records} day={day}/>:<>
+ {account.error&&<p role="alert">{account.error}</p>}<div hidden={tab!=='AI coach'}><JournalCoach initial={prompt} records={records} day={day} goals={goals} revisionRequest={coachTarget} saveGoal={saveGoal}/></div>
+ {tab==='AI coach'?null:tab==='Account'?<div className='account-panels'><Backup/><Account/>{goals.length>0&&<article><h2>Learning goals on this device</h2>{goals.map(goal=><p key={goal.id}>{goal.title} · {remainingSteps(records,goal).reduce((sum,n)=>sum+n,0)} minutes left</p>)}</article>}</div>:tab==='Learning goals'?<><Targets manage {...{day,records,goals}}/><LearningGoals goals={goals} records={records} queue={queueGoal} recover={recover} practice={practice} revise={revise} openCoach={()=>openCoach('Help me create a learning roadmap')}/></>:tab==='Recovery planner'?<><GoalRecovery key={day+recoveryGoal} day={day} goals={goals} initial={recoveryGoal} records={records} save={async (schedule,replacedIds)=>{await persist(schedule,false,replacedIds);await refresh()}}/><details><summary>Plan work for another project</summary><Planning key={'recovery'+day} mode='recovery' records={records} day={day} savePlan={savePlan}/></details></>:tab==='Future simulator'?<><CapacityComparison key={day+JSON.stringify(records)} day={day} records={records}/><button aria-expanded={showForecast} onClick={()=>setShowForecast(!showForecast)}>Experimental forecast</button>{showForecast&&<><p>This optional model uses synthetic student histories. Its probabilities describe the model scenario and cannot establish your personal chances.</p><Planning key={'simulation'+day} mode='simulation' records={records} day={day} savePlan={savePlan}/></>}</>:tab==='Skill gaps'?<PersonalSkills practice={practice} goals={goals} records={records}/>:tab==='Review mistakes'&&missed?<Mistakes attempt={missed} close={()=>practice(missed.topic)}/>:tab==='Practice quizzes'?<Quizzes initialTopic={sessionStorage.quizTopic||quizTopic} goal={goals.find(g=>g.id===quizGoalId)}/>:tab==='My progress'?<>{sampleControl}<Review records={displayRecords} day={day}/>{account.user&&<GoalProgress db={db!} user={account.user} key={account.user}/>}<Targets {...{day,records,goals}}/></>:<>
  <section className="day-cover">
  <div className="cover-copy"><div className="eyebrow">{when.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div>
- <h1>My day</h1><div className="cover-stats"><span>{daily.filter(r=>r.actual===null).length} in queue</span><span>{daily.filter(r=>r.actual!==null).length} recorded</span><span>{goals.length} learning {goals.length===1?'goal':'goals'}</span></div>
+ <h1>My day</h1><div className="cover-stats"><span>{daily.filter(r=>r.actual===null).length} in queue</span><span>{daily.filter(r=>r.actual!==null).length+accountToday.length} recorded</span><span>{goals.length} learning {goals.length===1?'goal':'goals'}</span></div>
  <div className="actions fast"><button disabled={day>today} onClick={()=>quick('log')}><Plus size={17}/>Quick log</button><button onClick={()=>quick('plan')}><CalendarPlus size={16}/>Add plan</button></div></div>
  </section>
- <TimeOverview entries={daily} day={day} records={records}/><Targets {...{day,records,goals}}/>
+ {sampleControl}<TimeOverview entries={[...daily,...accountToday]} day={day} records={displayRecords}/>{account.user&&<GoalProgress db={db!} user={account.user} key={account.user}/>}<Targets {...{day,records,goals}}/>
  <div className="tools">
  <StudySummary {...{records,goals,day}} practice={()=>navigate('Review mistakes')}/>
  <FocusTimer log={async minutes=>{
@@ -310,11 +366,13 @@ export default function Journal(){
   {mode==='log'&&category!=='Sleep'&&<details><summary>Overlapping activities</summary><label>Minutes already counted in another activity<input name="shared" type="number" min="0" step="any" defaultValue={draft.shared??editing?.sharedMinutes??''}/></label><small>For example, a coding session during study time. Both category totals remain visible.</small></details>}
  {mode==='plan'&&!editing&&<details><summary>Repeat activity</summary><label>Occurrences including first<input type="number" min={1} max={90} name="repeat" defaultValue={draft.repeat||1}/></label><label>Repeat every<select name="interval" defaultValue={draft.interval||1}><option value="1">Day</option><option value="7">Week</option></select></label></details>}
  <label>Time (optional)<input type="time" name="time" defaultValue={draft.time??editing?.time}/></label>{conflicts.length>0&&<div className="schedule-conflict" role="alert"><p>This time overlaps with:</p><ul>{conflicts.map(entry=><li key={entry.id}>{entry.title} at {entry.time} on {entry.day}</li>)}</ul><p>Choose a different time for this activity.</p></div>}<label>Notes (optional)<input name="note" maxLength={4000} defaultValue={draft.note??editing?.note}/></label><div className="actions">{mode==='log'&&editing?.actual===null&&editing.planned!==null&&<button type="button" onClick={e=>{const actual=e.currentTarget.form?.elements.namedItem('actual');if(actual instanceof HTMLInputElement)actual.value=String(editing.planned)}}>Completed as planned</button>}<button className="primary" disabled={busy}>{editing?'Save changes':mode==='plan'?'Add to day queue':'Save activity'}</button>{editing&&<button type="button" onClick={()=>{sessionStorage.removeItem(draftKey);clear()}}>Cancel</button>}</div></form></article>
- <article><div className="panel-head"><CheckCheck size={20}/><h2>Activity log</h2></div>{daily.some(r=>r.actual!==null)?cards(daily.filter(r=>r.actual!==null)):<p>No results recorded for this date.</p>}</article></div><div className="desk-side"><CoachInvite open={openCoach}/> {((nextGoal&&!daily.some(r=>r.actual===null))||latest)&&<section className="focus-strip">
+ <article><div className="panel-head"><CheckCheck size={20}/><h2>Activity log</h2></div>{cards(daily.filter(r=>r.actual!==null))}
+ {accountToday.map(entry=><div className="row" key={entry.id}><b>{entry.title}</b><span>{entry.actual} {entry.unit}</span><small>Account</small></div>)}
+ {!accountToday.length&&!daily.some(r=>r.actual!==null)&&<p>No results recorded for this date.</p>}</article></div><div className="desk-side"><CoachInvite open={openCoach}/> {((nextGoal&&!daily.some(r=>r.actual===null))||latest)&&<section className="focus-strip">
  <div><small>{day===today?'Today':'Selected day'} &middot; {goals.length} learning {goals.length===1?'goal':'goals'}</small>
  {overdue.length?<><h3>{overdue.length} overdue</h3><button onClick={()=>navigate('Recovery planner')}>Review recovery options</button></>:daily.some(r=>r.actual===null)?<h3>Start with {daily.find(r=>r.actual===null)?.title}</h3>:nextGoal?<><h3>{nextGoal.steps[nextIndex].title}</h3><p>{remainingSteps(records,nextGoal)[nextIndex]} minutes left</p>{scheduled?<button onClick={()=>{date(scheduled.day);clear();setMode('plan')}}>View plan for {scheduled.day}</button>:<button onClick={()=>void queueGoal(nextGoal,nextIndex)}>Schedule next milestone</button>}</>:<><h3>{goals.length?'Ready for a new challenge?':'What would you like to learn?'}</h3><button onClick={()=>navigate('Learning goals')}>View goals</button></>}</div>
  {latest&&<div><small>Last assessment</small><h3>{latest.topic} &middot; {latest.grade.score}/{latest.grade.total}</h3><button onClick={()=>latest.grade.score<latest.grade.total?navigate('Review mistakes'):practice(latest.topic)}>{latest.grade.score<latest.grade.total?'Review mistakes':'Keep practicing'}</button></div>}
  </section>}
-<WeeklyPulse records={records} day={day}/></div></div></>}
+<WeeklyPulse records={displayRecords} day={day}/></div></div></>}
  <p className="feedback" role="status">{notice}</p></main></div>
 }
