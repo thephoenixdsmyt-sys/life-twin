@@ -1,6 +1,6 @@
 import { z } from 'npm:zod@4.6.7'
 
-const model = Deno.env.get('NVIDIA_MODEL') || 'nvidia/nemotron-3.5-bolt-e4b'
+const model = Deno.env.get('NVIDIA_MODEL') || 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning'
 const key = Deno.env.get('NVIDIA_API_KEY')
 const supabaseUrl = Deno.env.get('SUPABASE_URL')
 const publicKey = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -75,12 +75,17 @@ class ProviderError extends Error {
   }
 }
 
-async function complete(instruction: string, messages: z.infer<typeof message>[], maxTokens: number) {
+async function complete(instruction: string, messages: z.infer<typeof message>[], maxTokens: number, timeout = 30_000) {
   const response = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: [{ role: 'system', content: instruction }, ...messages], max_tokens: maxTokens }),
-    signal: AbortSignal.timeout(60_000),
+    body: JSON.stringify({
+      model,
+      messages: [{ role: 'system', content: instruction }, ...messages],
+      max_tokens: maxTokens,
+      chat_template_kwargs: { enable_thinking: false },
+    }),
+    signal: AbortSignal.timeout(timeout),
   })
   if (!response.ok) throw new ProviderError(response.status)
   const content = (await response.json()).choices?.[0]?.message?.content
@@ -110,14 +115,14 @@ async function journalReply(input: z.infer<typeof journal>) {
     'If asked for SQL examples, use the built-in students(id,name) and scores(student_id,subject,points) tables. ' +
     (wantsGoal ? 'After the Markdown answer append a proposal enclosed in <goal> and </goal>. ' + goalFormat : 'Answer directly and omit the goal block.') +
     (revision ? ' Return the complete revised roadmap and change only what the user requests.' : '')
-  const answer = await complete(instruction, messages, 3500)
+  const answer = await complete(instruction, messages, wantsGoal ? 2400 : 700)
   const marker = answer.indexOf('<goal>')
   const content = marker < 0 ? answer : answer.slice(0, marker).trim()
   let proposal = goal.safeParse(marker < 0 ? null : parseObject(answer.slice(marker)))
   if (wantsGoal && !proposal.success) {
     try {
       const extracted = await complete('Output only the proposal JSON. ' + goalFormat,
-        [{ role: 'user', content: JSON.stringify({ latest, content }) }], 2200)
+        [{ role: 'user', content: JSON.stringify({ latest, content }) }], 1800, 12_000)
       proposal = goal.safeParse(parseObject(extracted))
     } catch {
       // Keep the valid chat response if structured extraction fails.
@@ -194,7 +199,7 @@ Deno.serve(async (request) => {
     return json({ role: 'assistant', content })
   } catch (failure) {
     if (failure instanceof ProviderError && failure.status === 429) return error('NVIDIA is busy. Try again shortly.', 429)
-    if (failure instanceof Error && failure.name === 'TimeoutError') return error('The coach timed out. Please retry.', 504)
+    if (failure instanceof Error && failure.name === 'TimeoutError') return error('NVIDIA took too long to respond. Try a shorter question or try again in a moment.', 504)
     return error('The coach could not provide a response. Please try again.', 502)
   }
 })

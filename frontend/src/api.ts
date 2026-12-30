@@ -18,7 +18,14 @@ export async function apiFetch(path: string, options?: RequestInit) {
       if (!session) return Response.json({ detail: 'Sign in under Account to use the AI coach.' }, { status: 401 })
       headers.set('Authorization', `Bearer ${session.access_token}`)
     }
-    return fetch(coachUrl + coachPaths[path], { ...options, headers })
+    const timeout = path === '/api/journal/practice' ? 75_000 : 55_000
+    const signal = AbortSignal.timeout(timeout)
+    try {
+      return await fetch(coachUrl + coachPaths[path], { ...options, headers, signal })
+    } catch (failure) {
+      if (signal.aborted) return Response.json({ detail: 'NVIDIA took too long to respond. Try again in a moment.' }, { status: 504 })
+      throw failure
+    }
   }
   return fetch(apiOrigin + path, options)
 }
